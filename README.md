@@ -105,7 +105,11 @@ iOS(`FeedTemplate` / `Content`)와 Flutter(`kakao_flutter_sdk_share`)도 필드 
 ## 화면 동작
 
 - 날짜 문구: `HEAD /share/{token}` 의 `X-Share-Expires-At` 을 KST `YY.MM.DD` 로 보여줍니다. 헤더가 없으면 숨깁니다.
-- [사진 저장하기]: `/share/{token}/download` 로 이동합니다. iOS 인앱 브라우저(카톡 등)는 파일 다운로드가 안 돼서 "사진을 길게 눌러 저장해 주세요" 안내를 띄웁니다.
+- [사진 저장하기]
+  - iOS: 공유 시트(`navigator.share` + 이미지 파일)를 띄워 "이미지 저장"으로 사진 앱에 바로 저장합니다.
+    사파리 제약 때문에 사진 로드 직후 파일을 미리 받아 둡니다. 공유 시트를 못 쓰는 환경(구형 iOS, 일부 인앱 웹뷰)은
+    "사진을 길게 눌러 저장해 주세요" 안내로 대체합니다.
+  - 그 외(안드로이드 등): `/share/{token}/download` 로 이동해 바로 다운로드합니다.
 - [앱에서 보기], [앱에 보관하기]: 딥링크 연결 전까지 "준비 중인 기능이에요" 토스트를 띄웁니다. (`public/assets/js/app.js` 의 `TODO`)
 
 ## 개발

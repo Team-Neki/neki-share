@@ -12,6 +12,17 @@ export function isMobileUA(ua, maxTouchPoints = 0) {
   return /Macintosh/.test(ua) && maxTouchPoints > 1;
 }
 
+// iPadOS 는 Macintosh UA 를 쓰므로 터치 포인트로 구분한다.
+export function isIOS(ua, maxTouchPoints = 0) {
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && maxTouchPoints > 1);
+}
+
+// 공유 시트로 넘길 파일 이름 (확장자는 이미지 MIME 기준)
+export function photoFileName(mime) {
+  const ext = { "image/png": "png", "image/webp": "webp", "image/heic": "heic", "image/gif": "gif" }[mime] ?? "jpg";
+  return `neki-photo.${ext}`;
+}
+
 // iOS 인앱 브라우저(카톡 등)는 파일 다운로드를 처리하지 못한다.
 export function isInAppIOS(ua) {
   return /iPhone|iPad|iPod/.test(ua) && /KAKAOTALK|Instagram|FBAN|FBAV|Line\/|NAVER/i.test(ua);

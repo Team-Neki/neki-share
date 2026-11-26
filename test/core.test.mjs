@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isMobileUA, formatExpiry, classifyStatus, isInAppIOS, isValidToken, envQuery } from "../public/assets/js/core.js";
+import { isMobileUA, formatExpiry, classifyStatus, isInAppIOS, isValidToken, envQuery, isIOS, photoFileName } from "../public/assets/js/core.js";
 
 const UA = {
   iphone: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 KAKAOTALK 10.4.5",
@@ -55,4 +55,17 @@ test("envQuery", () => {
   assert.equal(envQuery(""), "");
   assert.equal(envQuery("?env=prod"), "");
   assert.equal(envQuery("?env=dev%22%3E"), "");
+});
+
+test("isIOS", () => {
+  assert.equal(isIOS(UA.iphone), true);
+  assert.equal(isIOS(UA.ipad, 5), true);
+  assert.equal(isIOS(UA.ipad, 0), false);
+  assert.equal(isIOS(UA.android), false);
+});
+
+test("photoFileName", () => {
+  assert.equal(photoFileName("image/jpeg"), "neki-photo.jpg");
+  assert.equal(photoFileName("image/png"), "neki-photo.png");
+  assert.equal(photoFileName(""), "neki-photo.jpg");
 });

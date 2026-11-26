@@ -1,4 +1,4 @@
-import { isMobileUA, isInAppIOS, formatExpiry, classifyStatus, isValidToken, envQuery } from "./core.js";
+import { isMobileUA, isIOS, isInAppIOS, formatExpiry, classifyStatus, isValidToken, envQuery, photoFileName } from "./core.js";
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => document.querySelectorAll(sel);
@@ -34,6 +34,39 @@ function toast(message) {
   toastTimer = setTimeout(() => { el.hidden = true; }, 2400);
 }
 
+// ---------- 사진 저장 ----------
+// iOS 는 다운로드가 파일 앱으로 가거나(사파리) 아예 안 된다(카톡 등 인앱 웹뷰).
+// 공유 시트의 "이미지 저장"을 쓰면 사진 앱에 바로 저장된다.
+// 사파리는 비동기 작업 뒤에 share() 를 부르면 사용자 동작이 아니라며 막으므로, 파일을 미리 받아 둔다.
+const ua = navigator.userAgent;
+const useShareSheet = isIOS(ua, navigator.maxTouchPoints) && typeof navigator.canShare === "function";
+let shareFile = null;
+
+async function prepareShareFile() {
+  if (!useShareSheet) return;
+  try {
+    const res = await fetch(imageUrl);
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const file = new File([blob], photoFileName(blob.type), { type: blob.type || "image/jpeg" });
+    if (navigator.canShare({ files: [file] })) shareFile = file;
+  } catch { /* 준비 실패 시 아래 대체 경로 사용 */ }
+}
+
+function savePhoto() {
+  if (shareFile) {
+    navigator.share({ files: [shareFile] }).catch((err) => {
+      if (err?.name !== "AbortError") toast("사진을 길게 눌러 저장해 주세요"); // 사용자가 닫은 경우는 무시
+    });
+    return;
+  }
+  if (isInAppIOS(ua)) {
+    toast("사진을 길게 눌러 저장해 주세요");
+    return;
+  }
+  location.href = `/share/${token}/download${env}`;
+}
+
 function fail(kind) {
   $(".photo").hidden = true;
   $(".expiry").hidden = true;
@@ -63,6 +96,7 @@ async function loadPhoto() {
   front.addEventListener("load", () => {
     $(".photo").hidden = false;
     $$(".actions .btn").forEach((b) => { b.disabled = false; });
+    prepareShareFile();
   }, { once: true });
   // HEAD 와 GET 사이에 만료될 수 있으므로 실패 시 상태를 다시 확인한다
   front.addEventListener("error", async () => {
@@ -92,11 +126,7 @@ function bindActions() {
         toast("준비 중인 기능이에요");
         break;
       case "save":
-        if (isInAppIOS(navigator.userAgent)) {
-          toast("사진을 길게 눌러 저장해 주세요");
-        } else {
-          location.href = `/share/${token}/download${env}`;
-        }
+        savePhoto();
         break;
       case "close-alert":
         // 웹에는 앱 홈이 없으므로 창 닫기를 시도하고, 막히면 모달만 닫는다
