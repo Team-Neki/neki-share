@@ -1,0 +1,105 @@
+# main 에 merge 되면 public/ 만 서버로 rsync 한다. (neki-landing 과 같은 방식)
+# 서버 nginx 가 DEPLOY_PATH 를 root 로 서빙한다. nginx 설정(sub_filter, /share 프록시)은 서버에서 따로 관리하며,
+# 이 워크플로는 정적 파일만 바꾸므로 reload 가 필요 없다.
+#
+# 서버 SSH 는 외부에 열지 않고 Tailscale 로만 접속한다. runner 가 tag:ci 노드로 tailnet 에 잠깐 붙었다가
+# job 이 끝나면 빠진다(ephemeral).
+#
+# 필요한 secret:
+#   TS_OAUTH_CLIENT_ID  Tailscale OAuth 클라이언트 ID (auth_keys 쓰기 scope, tag:ci)
+#   TS_OAUTH_SECRET     Tailscale OAuth 클라이언트 secret
+#   SSH_HOST         서버의 tailnet IP (`tailscale ip -4`, 100.x.y.z)
+#   SSH_PORT         서버 sshd 가 실제로 듣는 포트 (보통 22)
+#   SSH_USER         배포 전용 계정 (rrsync 로 DEPLOY_PATH 에만 쓸 수 있게 제한 권장)
+#   SSH_PRIVATE_KEY  배포 전용 키 (ed25519, 패스프레이즈 없음)
+#   SSH_KNOWN_HOSTS  서버 호스트 키. 호스트 이름 자리가 SSH_HOST(포트가 22 가 아니면 [IP]:포트)여야 한다
+#   DEPLOY_PATH      (선택) 업로드 경로. 없으면 "." — rrsync 로 제한한 디렉토리 자체
+#
+# ⚠ Team-Neki org 시크릿(SSH_*)은 neki-landing 용 배포 계정이라 rrsync 루트가 랜딩 디렉토리다.
+#   그대로 쓰면 --delete 로 랜딩이 지워진다. 이 레포에는 레포 시크릿으로
+#   SSH_USER / SSH_PRIVATE_KEY (공유 페이지 전용 디렉토리로 rrsync 제한된 계정)를 따로 등록해 덮어쓴다.
+#   레포 시크릿이 같은 이름의 org 시크릿보다 우선한다. TS_OAUTH_*, SSH_HOST/PORT/KNOWN_HOSTS 는 org 것을 그대로 쓴다.
+#   배포 대상 디렉토리에는 .neki-share-web 마커가 있어야 배포된다 (아래 Verify deploy target).
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "public/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # workflow_dispatch 는 아무 브랜치에서나 실행할 수 있어서, 머지 안 된 코드가 배포되지 않게 막는다.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate before deployment
+        run: npm test
+
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+          ping: ${{ secrets.SSH_HOST }}
+
+      - name: Set up SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          for v in SSH_PRIVATE_KEY SSH_KNOWN_HOSTS; do
+            test -n "${!v}" || { echo "::error::secret $v 가 비어 있다."; exit 1; }
+          done
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      # 안전장치: 배포 대상에 public/.neki-share-web 마커가 없으면 중단한다.
+      # org 시크릿(랜딩용 SSH 계정)을 그대로 받아 랜딩 디렉토리를 --delete 로 덮어쓰는 사고를 막는다.
+      # 처음 한 번은 서버의 공유 페이지 전용 디렉토리에 마커 파일을 직접 만들어 둔다.
+      - name: Verify deploy target
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '.' }}
+        run: |
+          if ! rsync -e "ssh -i ~/.ssh/id_deploy -p $SSH_PORT -o StrictHostKeyChecking=yes -o BatchMode=yes" \
+               "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/.neki-share-web" /tmp/marker; then
+            echo "::error::배포 대상에 .neki-share-web 마커가 없다. 공유 페이지 전용 디렉토리가 맞는지 확인하고 마커를 만들어라."
+            exit 1
+          fi
+
+      # --delete 로 레포에서 지운 파일도 서버에서 지운다.
+      # 컨테이너 nginx(uid 101)가 읽을 수 있도록 권한을 고정한다.
+      - name: Deploy
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '.' }}
+        run: |
+          for v in SSH_HOST SSH_PORT SSH_USER DEPLOY_PATH; do
+            test -n "${!v}" || { echo "::error::secret $v 가 비어 있다."; exit 1; }
+          done
+          rsync -rlz --delete --chmod=D755,F644 \
+            -e "ssh -i ~/.ssh/id_deploy -p $SSH_PORT -o StrictHostKeyChecking=yes -o BatchMode=yes" \
+            public/ "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/"

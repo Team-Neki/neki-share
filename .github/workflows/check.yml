@@ -1,0 +1,21 @@
+name: check
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Unit tests
+        run: npm test
+      # ubuntu runner 에는 Docker 가 있어서 nginx 예시 설정까지 검증한다
+      - name: nginx config tests
+        run: bash test/nginx.test.sh
+      - run: git diff --check

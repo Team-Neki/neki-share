@@ -1,0 +1,5 @@
+nginx/*.conf
+!nginx/*.conf.example
+node_modules/
+.DS_Store
+*.local

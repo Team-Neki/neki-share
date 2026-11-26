@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#ffffff">
+  <title>친구가 네컷 사진을 공유했어요 | NEKI</title>
+  <meta name="description" content="NEKI에서 7일 동안 볼 수 있어요">
+
+  <!-- nginx sub_filter 가 __SITE_ORIGIN__ / __SHARE_TOKEN__ 을 치환한다 -->
+  <meta name="share-token" content="__SHARE_TOKEN__">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="NEKI">
+  <meta property="og:title" content="친구가 네컷 사진을 공유했어요">
+  <meta property="og:description" content="NEKI에서 7일 동안 볼 수 있어요">
+  <meta property="og:url" content="__SITE_ORIGIN__/s/__SHARE_TOKEN__">
+  <meta property="og:image" content="__SITE_ORIGIN__/share/__SHARE_TOKEN__">
+  <meta property="og:image:alt" content="공유받은 네컷 사진">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="친구가 네컷 사진을 공유했어요">
+  <meta name="twitter:description" content="NEKI에서 7일 동안 볼 수 있어요">
+  <meta name="twitter:image" content="__SITE_ORIGIN__/share/__SHARE_TOKEN__">
+
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="/assets/css/share.css">
+  <script type="module" src="/assets/js/app.js"></script>
+</head>
+<body>
+  <main class="page" aria-live="polite">
+    <header class="brand">
+      <img src="/assets/img/logo.svg" width="102" height="56.4" alt="Neki · 네컷의 순간이 이어지는 곳">
+    </header>
+
+    <section class="stage">
+      <img class="sparkle" src="/assets/img/sparkle.svg" width="18.2" height="18.2" alt="" aria-hidden="true">
+      <figure class="photo" hidden>
+        <img class="photo__back" alt="" aria-hidden="true">
+        <img class="photo__front" alt="공유받은 네컷 사진">
+      </figure>
+      <p class="expiry" hidden><b class="expiry__date"></b>까지 볼 수 있어요.</p>
+    </section>
+
+    <div class="actions">
+      <button type="button" class="btn btn--gray" data-action="save" disabled>
+        <img src="/assets/img/ic_download.svg" width="24" height="24" alt="">
+        사진 저장하기
+      </button>
+      <button type="button" class="btn btn--primary" data-action="app-save" disabled>
+        <img src="/assets/img/ic_app_save.svg" width="24" height="24" alt="">
+        앱에 보관하기
+      </button>
+    </div>
+  </main>
+
+  <!-- W-01 앱 유도 바텀시트 -->
+  <div class="dim" data-layer="sheet" hidden></div>
+  <section class="sheet" data-layer="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+    <div class="sheet__head">
+      <h2 id="sheet-title" class="sheet__title">네키 앱에서 더 편하게 찍어요.</h2>
+      <button type="button" class="sheet__close" data-action="close-sheet" aria-label="닫기">
+        <img src="/assets/img/ic_close.svg" width="28" height="28" alt="">
+      </button>
+    </div>
+    <p class="sheet__desc">부스 찾기부터 포즈 추천, 사진 보관까지 한 번에</p>
+    <div class="sheet__buttons">
+      <button type="button" class="btn btn--gray" data-action="close-sheet">웹에서 계속 보기</button>
+      <button type="button" class="btn btn--gradient" data-action="open-app">앱에서 보기</button>
+    </div>
+  </section>
+
+  <!-- K-06 만료 / K-11 PC 차단 / 오류 공용 알림 -->
+  <div class="dim" data-layer="alert" hidden></div>
+  <section class="alert" data-layer="alert" role="alertdialog" aria-modal="true" aria-labelledby="alert-title" aria-describedby="alert-desc" hidden>
+    <div class="alert__content">
+      <span class="alert__icon" aria-hidden="true">
+        <img class="alert__circle" src="/assets/img/alert_circle.svg" width="45" height="45" alt="">
+        <span class="alert__glass"><i class="alert__bar"></i><i class="alert__dot"></i></span>
+      </span>
+      <div class="alert__text">
+        <h2 id="alert-title" class="alert__title"></h2>
+        <p id="alert-desc" class="alert__desc"></p>
+      </div>
+    </div>
+    <div class="alert__btn-wrap">
+      <button type="button" class="btn btn--primary btn--alert" data-action="close-alert">확인</button>
+    </div>
+  </section>
+
+  <div class="toast" role="status" hidden></div>
+
+  <noscript><p class="noscript">사진을 보려면 JavaScript 를 켜 주세요.</p></noscript>
+</body>
+</html>

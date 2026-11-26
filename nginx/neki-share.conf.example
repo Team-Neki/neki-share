@@ -1,0 +1,104 @@
+# NEKI 공유 페이지 nginx 설정 예시
+#
+# 1) 이 파일을 neki-share.conf 로 복사 (neki-share.conf 는 .gitignore 대상)
+# 2) 아래 "바꿀 값" 표시된 곳을 실제 값으로 수정
+#      - server_name           : 공유 웹 도메인
+#      - root                  : 이 레포의 public/ 절대 경로
+#      - $neki_site_origin     : 공유 웹 주소 (https://도메인, 미리보기 URL 에 사용)
+#      - upstream / Host / proxy_ssl_name : 백엔드(이미지 API) 주소
+# 3) http { } 블록 안에서 include 후 `nginx -t && nginx -s reload`
+#
+# 라우팅
+#   /s/{token}               공유 페이지 (share.html 에 토큰·origin 주입)
+#   /share/{token}           백엔드 GET|HEAD /share/{token} 프록시 (이미지 + X-Share-Expires-At)
+#   /share/{token}/download  같은 이미지를 첨부파일로 내려줌 (사진 저장하기)
+#   /assets/*                정적 파일
+# 토큰은 [A-Za-z0-9_-]{43} 만 통과한다. 그 외 문자는 HTML 에 절대 주입되지 않는다.
+
+# 백엔드(이미지 API). 바꿀 값: 호스트:포트
+upstream neki_share_backend {
+    server api.example.com:8080;
+    keepalive 16;
+}
+
+# /download 요청일 때만 첨부파일 헤더를 만든다 (확장자는 백엔드 Content-Type 기준)
+map "$neki_share_dl|$upstream_http_content_type" $neki_share_disposition {
+    default                        "";
+    "~*^/download\|image/png"      'attachment; filename="neki-photo.png"';
+    "~*^/download\|image/webp"     'attachment; filename="neki-photo.webp"';
+    "~*^/download\|image/heic"     'attachment; filename="neki-photo.heic"';
+    "~*^/download\|image/"         'attachment; filename="neki-photo.jpg"';
+}
+
+# 등록되지 않은 Host 로 들어온 요청을 끊고 싶다면 (이미 default_server 가 있으면 생략)
+# server { listen 80 default_server; server_name _; return 444; }
+
+server {
+    listen 80;
+    # listen 443 ssl;                        # TLS 는 환경에 맞게 설정
+    server_name share.example.com;           # 바꿀 값
+
+    root /srv/neki-share-web/public;         # 바꿀 값
+    charset utf-8;
+
+    # 공통 보안 헤더
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "no-referrer" always;
+
+    # ---------- 공유 페이지 ----------
+    location ~ "^/s/(?<share_token>[A-Za-z0-9_-]{43})/?$" {
+        default_type text/html;
+        try_files /share.html =404;
+
+        sub_filter_types text/html;
+        sub_filter_once off;
+        sub_filter "__SHARE_TOKEN__" $share_token;
+        # og:url / og:image 에 들어갈 주소. Host 헤더는 조작 가능하므로 고정값을 쓴다
+        set $neki_site_origin "https://share.example.com";     # 바꿀 값
+        sub_filter "__SITE_ORIGIN__" $neki_site_origin;
+
+        add_header Cache-Control "no-store" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header X-Frame-Options "DENY" always;
+    }
+
+    # ---------- 이미지 프록시 ----------
+    location ~ "^/share/(?<share_token>[A-Za-z0-9_-]{43})(?<neki_share_dl>/download)?$" {
+        limit_except GET { deny all; }       # GET 허용 시 HEAD 도 허용됨
+
+        proxy_pass https://neki_share_backend/share/$share_token;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host api.example.com;              # 바꿀 값 (백엔드 호스트명)
+        proxy_ssl_server_name on;
+        proxy_ssl_name api.example.com;                     # 바꿀 값 (백엔드 호스트명)
+
+        # 백엔드 CORS 가 허용되지 않은 Origin 을 403 으로 막으므로 지워서 보낸다
+        proxy_set_header Origin "";
+        proxy_set_header Cookie "";
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_hide_header Set-Cookie;
+        proxy_hide_header Content-Disposition;
+        proxy_intercept_errors off;           # 404/410 상태 그대로 전달
+
+        # 빈 값이면 헤더가 붙지 않는다
+        # always 를 붙이지 않는다: 4xx/5xx(JSON) 응답이 사진 파일로 저장되는 것을 막음
+        add_header Content-Disposition $neki_share_disposition;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
+    }
+
+    # ---------- 정적 파일 ----------
+    location /assets/ {
+        expires 1h;
+        add_header Cache-Control "public" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri =404;
+    }
+
+    location = /404.html { internal; }
+    location / { return 404; }
+    error_page 404 /404.html;
+}

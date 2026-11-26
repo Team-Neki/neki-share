@@ -1,0 +1,118 @@
+# neki-share-web
+
+앱에서 카카오톡으로 공유한 네컷 사진을 받는 사람이 여는 웹페이지입니다.
+(Figma `[기획/디자인] YAPP` 8-2 · C2 — W-01, W-02, K-06, K-11)
+
+빌드 과정 없는 정적 파일(`public/`) + nginx 로 동작합니다.
+
+## 흐름
+
+```
+앱 [공유하기] → POST /api/shares → { token, expiresAt }
+            → 카카오톡으로 https://{웹도메인}/s/{token} 전송
+받는 사람 → /s/{token}
+   ├─ PC            → "모바일에서 확인해주세요" (K-11)
+   ├─ 404 / 410     → "열 수 없는 링크예요" (K-06)
+   └─ 정상          → 앱 유도 바텀시트(W-01) → 사진 보기·저장(W-02)
+```
+
+| 경로 | 역할 |
+|---|---|
+| `/s/{token}` | 공유 페이지. nginx 가 `share.html` 의 `__SHARE_TOKEN__`, `__SITE_ORIGIN__` 을 치환 (OG 미리보기용) |
+| `/share/{token}` | 백엔드 `GET\|HEAD /share/{token}` 프록시. 이미지 + `X-Share-Expires-At` |
+| `/share/{token}/download` | 같은 이미지에 `Content-Disposition: attachment` 를 붙여 저장 |
+| `/assets/*` | 정적 파일 |
+
+- 토큰은 `[A-Za-z0-9_-]{43}` 만 통과합니다. 다른 문자가 HTML 에 들어갈 수 없습니다.
+- 공유 이미지는 반드시 `/share/{token}` 으로만 받습니다. `/file/image/**` 를 쓰면 만료가 적용되지 않습니다.
+- 백엔드가 허용되지 않은 `Origin` 을 403 으로 막기 때문에 nginx 가 `Origin` 헤더를 지워 보냅니다.
+
+## 배포
+
+운영 주소: `https://neki-share.suitestudy.com`
+
+- **정적 파일**: `main` 에 `public/**` 변경이 머지되면 `.github/workflows/deploy.yml` 이
+  Tailscale 로 서버에 붙어 `public/` 을 `DEPLOY_PATH` 로 rsync 한다 (neki-landing 과 같은 방식, 시크릿 목록은 워크플로 상단 주석).
+  `DEPLOY_PATH` 는 공유 페이지 전용 디렉토리여야 한다 (`--delete`).
+  - org 시크릿의 `SSH_USER`/`SSH_PRIVATE_KEY` 는 랜딩 디렉토리로 제한된 계정이므로, 이 레포에는
+    공유 페이지 디렉토리로 제한된 별도 계정을 **레포 시크릿**으로 등록해 덮어쓴다.
+  - 배포 대상 디렉토리에 `.neki-share-web` 마커 파일이 없으면 배포가 중단된다 (최초 1회 서버에서 직접 생성).
+- **nginx 설정**: 서버에서 따로 관리한다. `nginx/neki-share.conf.example` 을 기준으로 아래 값을 채운다.
+  - `server_name neki-share.suitestudy.com;`
+  - `set $neki_site_origin "https://neki-share.suitestudy.com";`
+  - `root` = `DEPLOY_PATH` 를 마운트한 경로
+  - upstream / `Host` / `proxy_ssl_name` = 컨테이너 안에서 닿는 백엔드 주소
+- PR·push 마다 `.github/workflows/check.yml` 이 단위 테스트와 nginx 통합 테스트를 돌린다.
+
+CSS·JS 는 1시간 동안 캐시된다.
+
+## 링크 미리보기
+
+### 카카오톡 말풍선 (K-04) — 앱에서 설정
+
+K-04 디자인(사진 + "친구가 네컷 사진을 공유했어요" + [사진 보기] 버튼)은
+**앱이 카카오 SDK 피드 템플릿으로 보내는 메시지**입니다. 사진 비율도 여기서 정해집니다.
+
+| 필드 | 값 |
+|---|---|
+| `title` | `친구가 네컷 사진을 공유했어요` |
+| `description` | `NEKI에서 7일 동안 볼 수 있어요` |
+| `imageUrl` | `https://{웹도메인}/share/{token}` |
+| `imageWidth` / `imageHeight` | 원본 사진의 실제 픽셀 크기 (비율이 그대로 말풍선에 반영됨) |
+| `link.mobileWebUrl` / `link.webUrl` | `https://{웹도메인}/s/{token}` |
+| 버튼 | `사진 보기` → 위와 같은 링크 |
+
+Android (Kotlin) 예시:
+
+```kotlin
+val shareUrl = "https://$WEB_DOMAIN/s/$token"
+val link = Link(webUrl = shareUrl, mobileWebUrl = shareUrl)
+val template = FeedTemplate(
+    content = Content(
+        title = "친구가 네컷 사진을 공유했어요",
+        description = "NEKI에서 7일 동안 볼 수 있어요",
+        imageUrl = "https://$WEB_DOMAIN/share/$token",
+        imageWidth = photo.width,   // 원본 픽셀
+        imageHeight = photo.height,
+        link = link,
+    ),
+    buttons = listOf(Button("사진 보기", link)),
+)
+ShareClient.instance.shareDefault(context, template) { sharingResult, error -> /* ... */ }
+```
+
+iOS(`FeedTemplate` / `Content`)와 Flutter(`kakao_flutter_sdk_share`)도 필드 이름이 같습니다.
+
+카카오 개발자 콘솔에서 확인할 것:
+- **[앱] > [플랫폼] > Web 사이트 도메인**에 웹 도메인을 등록해야 링크가 열립니다.
+- 앱 키는 앱 쪽에만 둡니다. 이 웹 레포에는 카카오 키가 필요 없습니다.
+- 말풍선 이미지가 지원 비율을 벗어나면 카카오가 잘라서 보여줍니다. 지원 범위는 카카오 메시지 템플릿 문서에서 확인하세요.
+
+### 그 밖의 경우 (링크 직접 붙여넣기, 다른 메신저, SNS)
+
+`/s/{token}` 응답 HTML 의 OG 태그가 쓰입니다.
+
+- `og:title` 친구가 네컷 사진을 공유했어요
+- `og:description` NEKI에서 7일 동안 볼 수 있어요
+- `og:image` `https://{웹도메인}/share/{token}`
+- `twitter:card` summary_large_image
+
+카카오는 스크랩 결과를 캐시합니다. 바뀐 미리보기를 확인하려면
+[카카오 공유 디버거](https://developers.kakao.com/tool/debugger/sharing)에서 캐시를 초기화하세요.
+
+## 화면 동작
+
+- 날짜 문구: `HEAD /share/{token}` 의 `X-Share-Expires-At` 을 KST `YY.MM.DD` 로 보여줍니다. 헤더가 없으면 숨깁니다.
+- [사진 저장하기]: `/share/{token}/download` 로 이동합니다. iOS 인앱 브라우저(카톡 등)는 파일 다운로드가 안 돼서 "사진을 길게 눌러 저장해 주세요" 안내를 띄웁니다.
+- [앱에서 보기], [앱에 보관하기]: 딥링크 연결 전까지 "준비 중인 기능이에요" 토스트를 띄웁니다. (`public/assets/js/app.js` 의 `TODO`)
+
+## 개발
+
+```bash
+npm test                              # 순수 로직 단위 테스트 (Node 20+)
+npm run dev                           # http://localhost:5173/s/aaaa…(43자)
+DEV_IMAGE=~/photo.jpg npm run dev     # 테스트 사진 지정
+bash test/nginx.test.sh               # nginx 설정 통합 테스트 (Docker 필요)
+```
+
+dev 서버에서 토큰이 `expired` 로 시작하면 410, `missing` 으로 시작하면 404 를 돌려줍니다.
