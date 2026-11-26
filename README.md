@@ -8,8 +8,8 @@
 ## 흐름
 
 ```
-앱 [공유하기] → POST /api/shares → { token, expiresAt }
-            → 카카오톡으로 https://{웹도메인}/s/{token} 전송
+앱 [공유하기] → POST /api/shares → { token, url, expiresAt }
+            → 카카오톡으로 url 전송 (url = https://neki-share.suitestudy.com/s/{token}, 서버 설정 app.share.web-url)
 받는 사람 → /s/{token}
    ├─ PC            → "모바일에서 확인해주세요" (K-11)
    ├─ 404 / 410     → "열 수 없는 링크예요" (K-06)
@@ -59,7 +59,7 @@ K-04 디자인(사진 + "친구가 네컷 사진을 공유했어요" + [사진 �
 | `description` | `NEKI에서 7일 동안 볼 수 있어요` |
 | `imageUrl` | `https://{웹도메인}/share/{token}` |
 | `imageWidth` / `imageHeight` | 원본 사진의 실제 픽셀 크기 (비율이 그대로 말풍선에 반영됨) |
-| `link.mobileWebUrl` / `link.webUrl` | `https://{웹도메인}/s/{token}` |
+| `link.mobileWebUrl` / `link.webUrl` | 응답의 `url` 그대로 (`https://{웹도메인}/s/{token}`) |
 | 버튼 | `사진 보기` → 위와 같은 링크 |
 
 Android (Kotlin) 예시:
