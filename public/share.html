@@ -9,19 +9,19 @@
   <title>친구가 네컷 사진을 공유했어요 | NEKI</title>
   <meta name="description" content="NEKI에서 7일 동안 볼 수 있어요">
 
-  <!-- nginx sub_filter 가 __SITE_ORIGIN__ / __SHARE_TOKEN__ 을 치환한다 -->
+  <!-- nginx sub_filter 가 __SITE_ORIGIN__ / __SHARE_TOKEN__ / __ENV_QS__ ("" 또는 "?env=dev") 를 치환한다 -->
   <meta name="share-token" content="__SHARE_TOKEN__">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="NEKI">
   <meta property="og:title" content="친구가 네컷 사진을 공유했어요">
   <meta property="og:description" content="NEKI에서 7일 동안 볼 수 있어요">
-  <meta property="og:url" content="__SITE_ORIGIN__/s/__SHARE_TOKEN__">
-  <meta property="og:image" content="__SITE_ORIGIN__/share/__SHARE_TOKEN__">
+  <meta property="og:url" content="__SITE_ORIGIN__/s/__SHARE_TOKEN____ENV_QS__">
+  <meta property="og:image" content="__SITE_ORIGIN__/share/__SHARE_TOKEN____ENV_QS__">
   <meta property="og:image:alt" content="공유받은 네컷 사진">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="친구가 네컷 사진을 공유했어요">
   <meta name="twitter:description" content="NEKI에서 7일 동안 볼 수 있어요">
-  <meta name="twitter:image" content="__SITE_ORIGIN__/share/__SHARE_TOKEN__">
+  <meta name="twitter:image" content="__SITE_ORIGIN__/share/__SHARE_TOKEN____ENV_QS__">
 
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">

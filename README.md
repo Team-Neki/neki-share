@@ -23,6 +23,8 @@
 | `/share/{token}/download` | 같은 이미지에 `Content-Disposition: attachment` 를 붙여 저장 |
 | `/assets/*` | 정적 파일 |
 
+- `?env=dev` 가 붙으면 페이지·이미지·다운로드 모두 개발 백엔드로 갑니다 (그 외 값·없음은 운영).
+  백엔드 dev 프로필의 공유 url 이 `https://neki-share.suitestudy.com/s/{token}?env=dev` 형태로 나갑니다.
 - 토큰은 `[A-Za-z0-9_-]{43}` 만 통과합니다. 다른 문자가 HTML 에 들어갈 수 없습니다.
 - 공유 이미지는 반드시 `/share/{token}` 으로만 받습니다. `/file/image/**` 를 쓰면 만료가 적용되지 않습니다.
 - 백엔드가 허용되지 않은 `Origin` 을 403 으로 막기 때문에 nginx 가 `Origin` 헤더를 지워 보냅니다.

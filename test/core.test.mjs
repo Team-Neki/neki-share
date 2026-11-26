@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isMobileUA, formatExpiry, classifyStatus, isInAppIOS, isValidToken } from "../public/assets/js/core.js";
+import { isMobileUA, formatExpiry, classifyStatus, isInAppIOS, isValidToken, envQuery } from "../public/assets/js/core.js";
 
 const UA = {
   iphone: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 KAKAOTALK 10.4.5",
@@ -47,4 +47,12 @@ test("isValidToken", () => {
   assert.equal(isValidToken("a".repeat(42)), false);
   assert.equal(isValidToken('"><script>'), false);
   assert.equal(isValidToken("__SHARE_TOKEN__"), false);
+});
+
+test("envQuery", () => {
+  assert.equal(envQuery("?env=dev"), "?env=dev");
+  assert.equal(envQuery("?foo=1&env=dev"), "?env=dev");
+  assert.equal(envQuery(""), "");
+  assert.equal(envQuery("?env=prod"), "");
+  assert.equal(envQuery("?env=dev%22%3E"), "");
 });

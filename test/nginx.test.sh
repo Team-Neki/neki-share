@@ -2,13 +2,15 @@
 # nginx 설정 통합 테스트 (Docker 필요): bash test/nginx.test.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
-WORK=$(mktemp -d); trap 'docker rm -f neki-share-nginx-test >/dev/null 2>&1 || true; kill $MOCK_PID 2>/dev/null || true; rm -rf "$WORK"' EXIT
+WORK=$(mktemp -d); trap 'docker rm -f neki-share-nginx-test >/dev/null 2>&1 || true; kill $MOCK_PID $MOCK_DEV_PID 2>/dev/null || true; rm -rf "$WORK"' EXIT
 
-PORT=5180 node test/mock-backend.mjs >/dev/null & MOCK_PID=$!
+PORT=5180 NAME=prod node test/mock-backend.mjs >/dev/null & MOCK_PID=$!
+PORT=5181 NAME=dev  node test/mock-backend.mjs >/dev/null & MOCK_DEV_PID=$!
 
 # 예시 설정을 테스트 환경에 맞게 변환: 백엔드 → 호스트의 mock(http), root → 컨테이너 경로
 sed -e 's#server api.example.com:8080;#server host.docker.internal:5180;#' \
-    -e 's#proxy_pass https://neki_share_backend#proxy_pass http://neki_share_backend#' \
+    -e 's#server dev-api.example.com:8080;#server host.docker.internal:5181;#' \
+    -e 's#proxy_pass https://#proxy_pass http://#' \
     -e '/proxy_ssl_/d' \
     -e 's#root /srv/neki-share-web/public;#root /srv/public;#' \
     -e 's#server_name share.example.com;#server_name _;#' \
@@ -50,4 +52,18 @@ check "만료 download 에 첨부 헤더 없음"  '! curl -s -D - -o /dev/null "
 check "POST 거부"                        '[ "$(code -X POST "$B/share/$T")" = 403 ]'
 check "정적 에셋 200"                    '[ "$(code "$B/assets/js/core.js")" = 200 ]'
 check "경로 탈출 차단"                   '[ "$(code --path-as-is "$B/assets/../share.html")" != 200 ]'
+# ---------- ?env=dev 개발 서버 우회 ----------
+hdr() { curl -s -D - -o /dev/null "$@" | tr -d '\r'; }
+check "env 없음 → 운영 백엔드"            'hdr "$B/share/$T" | grep -qi "x-backend: prod"'
+check "env=dev → 개발 백엔드"             'hdr "$B/share/$T?env=dev" | grep -qi "x-backend: dev"'
+check "env=prod 등 → 운영 백엔드"         'hdr "$B/share/$T?env=prod" | grep -qi "x-backend: prod"'
+check "백엔드에 쿼리 전달 안 함"           'hdr "$B/share/$T?env=dev" | grep -qi "x-got-url: /share/$T\$"'
+check "env=dev HEAD 만료일 헤더"          'curl -sI "$B/share/$T?env=dev" | grep -qi "x-share-expires-at"'
+check "env=dev 만료 410"                  '[ "$(code "$B/share/$EXP?env=dev")" = 410 ]'
+check "env=dev download 첨부"             'hdr "$B/share/$T/download?env=dev" | grep -qi "x-backend: dev" && hdr "$B/share/$T/download?env=dev" | grep -qi "content-disposition: attachment"'
+check "env=dev 페이지 og:image 쿼리"      'curl -s -H "Host: share.test" "$B/s/$T?env=dev" | grep -q "og:image\" content=\"https://share.test/share/$T?env=dev\""'
+check "env=dev 페이지 og:url 쿼리"        'curl -s "$B/s/$T?env=dev" | grep -q "og:url\" content=\"https://share.test/s/$T?env=dev\""'
+check "env 없음 og:image 쿼리 없음"       'curl -s "$B/s/$T" | grep -q "og:image\" content=\"https://share.test/share/$T\""'
+check "env 주입 시도 무시"                'h=$(curl -s "$B/s/$T?env=%22%3E%3Cx"); ! grep -q "<x" <<<"$h" && grep -q "og:image\" content=\"https://share.test/share/$T\"" <<<"$h"'
+
 exit $fail

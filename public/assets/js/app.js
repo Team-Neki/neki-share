@@ -1,4 +1,4 @@
-import { isMobileUA, isInAppIOS, formatExpiry, classifyStatus, isValidToken } from "./core.js";
+import { isMobileUA, isInAppIOS, formatExpiry, classifyStatus, isValidToken, envQuery } from "./core.js";
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => document.querySelectorAll(sel);
@@ -10,7 +10,8 @@ const ALERTS = {
 };
 
 const token = document.querySelector('meta[name="share-token"]')?.content ?? "";
-const imageUrl = `/share/${token}`;
+const env = envQuery(location.search);
+const imageUrl = `/share/${token}${env}`;
 
 function showLayer(name, show) {
   $$(`[data-layer="${name}"]`).forEach((el) => { el.hidden = !show; });
@@ -94,7 +95,7 @@ function bindActions() {
         if (isInAppIOS(navigator.userAgent)) {
           toast("사진을 길게 눌러 저장해 주세요");
         } else {
-          location.href = `${imageUrl}/download`;
+          location.href = `/share/${token}/download${env}`;
         }
         break;
       case "close-alert":

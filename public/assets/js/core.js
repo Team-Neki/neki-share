@@ -27,6 +27,11 @@ export function formatExpiry(iso) {
   return `${p(kst.getUTCFullYear() % 100)}.${p(kst.getUTCMonth() + 1)}.${p(kst.getUTCDate())}`;
 }
 
+// 개발 서버 링크(?env=dev)면 이미지 요청에도 같은 쿼리를 붙인다. 허용 값은 dev 하나.
+export function envQuery(search) {
+  return new URLSearchParams(search).get("env") === "dev" ? "?env=dev" : "";
+}
+
 export function classifyStatus(status) {
   if (status === 200) return "ok";
   if (status === 404 || status === 410) return "expired";

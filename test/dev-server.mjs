@@ -28,6 +28,7 @@ http.createServer(async (req, res) => {
     if ((m = url.pathname.match(new RegExp(`^/s/(${TOKEN})/?$`)))) {
       const html = (await readFile(join(ROOT, "share.html"), "utf8"))
         .replaceAll("__SHARE_TOKEN__", m[1])
+        .replaceAll("__ENV_QS__", url.searchParams.get("env") === "dev" ? "?env=dev" : "")
         .replaceAll("__SITE_ORIGIN__", `http://${req.headers.host}`);
       res.writeHead(200, { "Content-Type": TYPES[".html"], "Cache-Control": "no-store" });
       return res.end(html);
