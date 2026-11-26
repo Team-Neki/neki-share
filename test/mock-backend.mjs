@@ -4,6 +4,7 @@ import http from "node:http";
 const PORT = Number(process.env.PORT || 5180);
 http.createServer((req, res) => {
   if (req.headers.origin !== undefined && req.headers.origin !== "") { res.writeHead(403); return res.end(); }
+  if (req.headers.authorization) { res.writeHead(401); return res.end(); }
   const m = req.url.match(/^\/share\/([A-Za-z0-9_-]{43})$/);
   if (!m) { res.writeHead(404); return res.end("{}"); }
   const t = m[1];

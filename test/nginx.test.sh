@@ -37,6 +37,7 @@ check "XSS 토큰 404"                     '[ "$(code "$B/s/%22%3E%3Cscript%3Eal
 check "짧은 토큰 404"                    '[ "$(code "$B/s/abc")" = 404 ]'
 check "share.html 직접 접근 404"         '[ "$(code "$B/share.html")" = 404 ]'
 check "이미지 200 (Origin 제거됨)"       '[ "$(code -H "Origin: https://evil.test" "$B/share/$T")" = 200 ]'
+check "Authorization 제거됨"              '[ "$(code -H "Authorization: Bearer bad" "$B/share/$T")" = 200 ]'
 check "만료일 헤더 전달"                  'curl -sI "$B/share/$T" | grep -qi "x-share-expires-at: 2026-12-03T12:00:00+09:00"'
 check "HEAD 바디 없음"                   '[ -z "$(curl -s -I "$B/share/$T" -o /dev/null -w "%{size_download}" | tr -d 0)" ]'
 check "이미지 응답에 첨부 헤더 없음"      '! curl -sI "$B/share/$T" | grep -qi "content-disposition"'
