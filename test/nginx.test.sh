@@ -26,7 +26,8 @@ for _ in $(seq 1 30); do curl -s -o /dev/null http://localhost:8088/ && break; s
 B=http://localhost:8088
 T=$(printf 'a%.0s' {1..43}); EXP=expired$(printf 'a%.0s' {1..36}); MISS=missing$(printf 'a%.0s' {1..36}); PNG=png$(printf 'a%.0s' {1..40})
 fail=0
-check() { if eval "$2"; then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
+# grep -q 가 먼저 끝나면 앞단(tr 등)이 SIGPIPE 를 받아 pipefail 에 걸린다. 판정식 안에서는 pipefail 을 끈다
+check() { if (set +o pipefail; eval "$2"); then echo "ok   - $1"; else echo "FAIL - $1"; fail=1; fi; }
 code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 
 html=$(curl -s -H 'Host: share.test' "$B/s/$T")
