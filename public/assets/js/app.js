@@ -37,17 +37,15 @@ function toast(message) {
 // ---------- 사진 저장 ----------
 // iOS 는 다운로드가 파일 앱으로 가거나(사파리) 아예 안 된다(카톡 등 인앱 웹뷰).
 // 공유 시트의 "이미지 저장"을 쓰면 사진 앱에 바로 저장된다.
-// 사파리는 비동기 작업 뒤에 share() 를 부르면 사용자 동작이 아니라며 막으므로, 파일을 미리 받아 둔다.
+// 사파리는 비동기 작업 뒤에 share() 를 부르면 사용자 동작이 아니라며 막으므로, 파일을 미리 만들어 둔다.
+// 사진을 불러올 때 받은 바이트를 그대로 쓰므로 추가 요청이 없다.
 const ua = navigator.userAgent;
 const useShareSheet = isIOS(ua, navigator.maxTouchPoints) && typeof navigator.canShare === "function";
 let shareFile = null;
 
-async function prepareShareFile() {
+function prepareShareFile(blob) {
   if (!useShareSheet) return;
   try {
-    const res = await fetch(imageUrl);
-    if (!res.ok) return;
-    const blob = await res.blob();
     const file = new File([blob], photoFileName(blob.type), { type: blob.type || "image/jpeg" });
     if (navigator.canShare({ files: [file] })) shareFile = file;
   } catch { /* 준비 실패 시 아래 대체 경로 사용 */ }
@@ -74,16 +72,25 @@ function fail(kind) {
   showAlert(kind);
 }
 
+// <img src> 로는 상태 코드와 헤더를 읽을 수 없으므로 fetch 로 한 번만 받아
+// 상태(200/404/410)·만료일 헤더를 확인하고, 받은 바이트를 그대로 화면에 붙인다.
+// 상태 확인과 이미지 요청이 하나라 그 사이에 만료되는 경우도 없다.
 async function loadPhoto() {
   let res;
   try {
-    // HEAD: 바디 없이 상태 코드와 만료일 헤더만 받는다
-    res = await fetch(imageUrl, { method: "HEAD", cache: "no-store" });
+    res = await fetch(imageUrl, { cache: "no-store" });
   } catch {
     return fail("error");
   }
   const state = classifyStatus(res.status);
   if (state !== "ok") return fail(state);
+
+  let blob;
+  try {
+    blob = await res.blob();
+  } catch {
+    return fail("error");
+  }
 
   const date = formatExpiry(res.headers.get("X-Share-Expires-At"));
   if (date) {
@@ -91,25 +98,17 @@ async function loadPhoto() {
     $(".expiry").hidden = false;
   }
 
+  const objectUrl = URL.createObjectURL(blob);
   const front = $(".photo__front");
   const back = $(".photo__back");
   front.addEventListener("load", () => {
     $(".photo").hidden = false;
     $$(".actions .btn").forEach((b) => { b.disabled = false; });
-    prepareShareFile();
+    prepareShareFile(blob);
   }, { once: true });
-  // HEAD 와 GET 사이에 만료될 수 있으므로 실패 시 상태를 다시 확인한다
-  front.addEventListener("error", async () => {
-    try {
-      const again = await fetch(imageUrl, { method: "HEAD", cache: "no-store" });
-      const s = classifyStatus(again.status);
-      fail(s === "ok" ? "error" : s);
-    } catch {
-      fail("error");
-    }
-  }, { once: true });
-  front.src = imageUrl;
-  back.src = imageUrl;
+  front.addEventListener("error", () => fail("error"), { once: true });
+  front.src = objectUrl;
+  back.src = objectUrl;
 }
 
 function bindActions() {

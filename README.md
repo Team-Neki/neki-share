@@ -8,7 +8,7 @@
 ## 흐름
 
 ```
-앱 [공유하기] → POST /api/shares → { token, url, expiresAt }
+앱 [공유하기] → POST /api/media/shares { mediaId } → { token, url, expiresAt }
             → 카카오톡으로 url 전송 (url = https://neki-share.suitestudy.com/s/{token}, 서버 설정 app.share.web-url)
 받는 사람 → /s/{token}
    ├─ PC            → "모바일에서 확인해주세요" (K-11)
@@ -19,7 +19,7 @@
 | 경로 | 역할 |
 |---|---|
 | `/s/{token}` | 공유 페이지. nginx 가 `share.html` 의 `__SHARE_TOKEN__`, `__SITE_ORIGIN__` 을 치환 (OG 미리보기용) |
-| `/share/{token}` | 백엔드 `GET\|HEAD /share/{token}` 프록시. 이미지 + `X-Share-Expires-At` |
+| `/share/{token}` | 백엔드 `GET\|HEAD /api/media/shares/{token}` 프록시. 이미지 + `X-Share-Expires-At`. 바깥 주소는 `/share/{token}` 으로 고정하고 백엔드 경로는 nginx 만 안다 |
 | `/share/{token}/download` | 같은 이미지에 `Content-Disposition: attachment` 를 붙여 저장 |
 | `/assets/*` | 정적 파일 |
 
@@ -104,10 +104,11 @@ iOS(`FeedTemplate` / `Content`)와 Flutter(`kakao_flutter_sdk_share`)도 필드 
 
 ## 화면 동작
 
-- 날짜 문구: `HEAD /share/{token}` 의 `X-Share-Expires-At` 을 KST `YY.MM.DD` 로 보여줍니다. 헤더가 없으면 숨깁니다.
+- 사진: `fetch("/share/{token}")` GET 한 번으로 상태(200/404/410)와 헤더를 확인하고, 받은 바이트를 `blob:` URL 로 앞·뒤 카드에 붙입니다. (`<img src>` 는 상태·헤더를 읽을 수 없어서)
+- 날짜 문구: 같은 응답의 `X-Share-Expires-At` 을 KST `YY.MM.DD` 로 보여줍니다. 헤더가 없으면 숨깁니다.
 - [사진 저장하기]
   - iOS: 공유 시트(`navigator.share` + 이미지 파일)를 띄워 "이미지 저장"으로 사진 앱에 바로 저장합니다.
-    사파리 제약 때문에 사진 로드 직후 파일을 미리 받아 둡니다. 공유 시트를 못 쓰는 환경(구형 iOS, 일부 인앱 웹뷰)은
+    사파리 제약 때문에 사진을 불러올 때 받은 바이트로 파일을 미리 만들어 둡니다(추가 요청 없음). 공유 시트를 못 쓰는 환경(구형 iOS, 일부 인앱 웹뷰)은
     "사진을 길게 눌러 저장해 주세요" 안내로 대체합니다.
   - 그 외(안드로이드 등): `/share/{token}/download` 로 이동해 바로 다운로드합니다.
 - [앱에서 보기], [앱에 보관하기]: 딥링크 연결 전까지 "준비 중인 기능이에요" 토스트를 띄웁니다. (`public/assets/js/app.js` 의 `TODO`)
