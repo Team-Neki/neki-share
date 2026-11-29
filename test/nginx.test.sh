@@ -57,7 +57,7 @@ hdr() { curl -s -D - -o /dev/null "$@" | tr -d '\r'; }
 check "env 없음 → 운영 백엔드"            'hdr "$B/share/$T" | grep -qi "x-backend: prod"'
 check "env=dev → 개발 백엔드"             'hdr "$B/share/$T?env=dev" | grep -qi "x-backend: dev"'
 check "env=prod 등 → 운영 백엔드"         'hdr "$B/share/$T?env=prod" | grep -qi "x-backend: prod"'
-check "백엔드에 쿼리 전달 안 함"           'hdr "$B/share/$T?env=dev" | grep -qi "x-got-url: /share/$T\$"'
+check "백엔드 경로 /api/media/shares, 쿼리 전달 안 함" 'hdr "$B/share/$T?env=dev" | grep -qi "x-got-url: /api/media/shares/$T\$"'
 check "env=dev HEAD 만료일 헤더"          'curl -sI "$B/share/$T?env=dev" | grep -qi "x-share-expires-at"'
 check "env=dev 만료 410"                  '[ "$(code "$B/share/$EXP?env=dev")" = 410 ]'
 check "env=dev download 첨부"             'hdr "$B/share/$T/download?env=dev" | grep -qi "x-backend: dev" && hdr "$B/share/$T/download?env=dev" | grep -qi "content-disposition: attachment"'

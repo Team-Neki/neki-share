@@ -10,7 +10,8 @@
 #
 # 라우팅
 #   /s/{token}               공유 페이지 (share.html 에 토큰·origin 주입)
-#   /share/{token}           백엔드 GET|HEAD /share/{token} 프록시 (이미지 + X-Share-Expires-At)
+#   /share/{token}           백엔드 GET|HEAD /api/media/shares/{token} 프록시 (이미지 + X-Share-Expires-At)
+#                            브라우저·카카오 말풍선·og:image 가 쓰는 주소는 /share/{token} 그대로 두고 백엔드 경로만 숨긴다
 #   /share/{token}/download  같은 이미지를 첨부파일로 내려줌 (사진 저장하기)
 #   /assets/*                정적 파일
 # ?env=dev 가 붙으면 개발 백엔드로 보낸다 (페이지·이미지·다운로드 모두). 그 외 값은 운영.
@@ -89,7 +90,7 @@ server {
         limit_except GET { deny all; }       # GET 허용 시 HEAD 도 허용됨
 
         # 변수로 upstream 이름을 고른다. 쿼리(?env=dev)는 백엔드로 전달되지 않는다
-        proxy_pass https://$neki_share_upstream/share/$share_token;
+        proxy_pass https://$neki_share_upstream/api/media/shares/$share_token;
         proxy_http_version 1.1;
         proxy_set_header Connection "";
         proxy_set_header Host $neki_share_backend_host;
