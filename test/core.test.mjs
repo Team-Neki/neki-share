@@ -69,3 +69,13 @@ test("photoFileName", () => {
   assert.equal(photoFileName("image/png"), "neki-photo.png");
   assert.equal(photoFileName(""), "neki-photo.jpg");
 });
+
+test("appLink", async () => {
+  const { appLink } = await import("../public/assets/js/core.js");
+  const t = "a".repeat(43);
+  assert.equal(appLink(t, ""), `https://neki.suitestudy.com/app/share/photo/${t}`);
+  assert.equal(appLink(t, "?env=dev"), `https://neki.suitestudy.com/app/dev/share/photo/${t}`);
+  assert.equal(appLink(t, "?env=prod"), `https://neki.suitestudy.com/app/share/photo/${t}`);
+  assert.equal(appLink("__SHARE_TOKEN__", ""), null);
+  assert.equal(appLink("a/b", ""), null);
+});

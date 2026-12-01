@@ -48,3 +48,14 @@ export function classifyStatus(status) {
   if (status === 404 || status === 410) return "expired";
   return "error";
 }
+
+// 앱 링크 (Android App Links / iOS Universal Links). 공유 웹과 다른 호스트여야 iOS 가 앱으로 넘긴다.
+// 운영 /app/share/photo/{token}, 개발 /app/dev/share/photo/{token}
+// 브라우저로 열리면 neki.html 이 앱 실행을 다시 시도하고, 안 되면 스토어(운영) 또는 공유 웹(개발·PC)으로 보낸다.
+export const APP_LINK_ORIGIN = "https://neki.suitestudy.com";
+
+export function appLink(token, search) {
+  if (!isValidToken(token)) return null;
+  const prefix = envQuery(search) ? "/app/dev" : "/app";
+  return `${APP_LINK_ORIGIN}${prefix}/share/photo/${token}`;
+}
