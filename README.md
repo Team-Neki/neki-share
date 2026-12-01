@@ -111,7 +111,24 @@ iOS(`FeedTemplate` / `Content`)와 Flutter(`kakao_flutter_sdk_share`)도 필드 
     사파리 제약 때문에 사진을 불러올 때 받은 바이트로 파일을 미리 만들어 둡니다(추가 요청 없음). 공유 시트를 못 쓰는 환경(구형 iOS, 일부 인앱 웹뷰)은
     "사진을 길게 눌러 저장해 주세요" 안내로 대체합니다.
   - 그 외(안드로이드 등): `/share/{token}/download` 로 이동해 바로 다운로드합니다.
-- [앱에서 보기], [앱에 보관하기]: 딥링크 연결 전까지 "준비 중인 기능이에요" 토스트를 띄웁니다. (`public/assets/js/app.js` 의 `TODO`)
+- [앱에서 보기], [앱에 보관하기]: 같은 앱 링크로 이동합니다. 아래 "앱 링크" 참고.
+
+## 앱 링크 (App Links / Universal Links)
+
+호스트는 공유 웹과 다른 `https://neki.suitestudy.com` 입니다 (같은 도메인 안 이동은 iOS 가 앱으로 넘기지 않음).
+
+| 환경 | 주소 | 앱이 안 열리면 |
+|---|---|---|
+| 운영 (`/s/{token}`) | `https://neki.suitestudy.com/app/share/photo/{token}` | Android → Play 스토어, iOS → App Store, PC → `/s/{token}` |
+| 개발 (`/s/{token}?env=dev`) | `https://neki.suitestudy.com/app/dev/share/photo/{token}` | `/s/{token}?env=dev` |
+
+- 웹은 주소만 열고 앱 전환은 OS 에 맡깁니다. 토큰은 공유 페이지의 토큰을 그대로 씁니다 (`storageKey` 는 넣지 않음).
+- 앱 링크가 브라우저로 열리면(앱 미설치, 카톡 등 인앱 브라우저) 앱 링크 호스트가 모든 경로에 내려주는
+  `neki.html`(서버에서 따로 관리, 이 레포에 없음)이 경로를 읽어 한 번 더 앱을 엽니다.
+  - Android: `intent://neki.suitestudy.com/app[/dev]/share/photo/{token}#Intent;scheme=https;package=…` (실패 시 위 표의 목적지)
+  - iOS: `neki://neki.suitestudy.com/app[/dev]/share/photo/{token}` 시도 후 1.5초 안에 앱으로 안 넘어가면 위 표의 목적지
+- 개발 경로를 `/app/dev/…` 로 둔 이유: 환경을 맨 앞에 두면 앨범·포즈 공유가 추가돼도 개발 빌드는 `/app/dev/` 하나만
+  등록하면 되고, 운영 빌드는 `/app/dev/` 만 제외하면 됩니다.
 
 ## 개발
 

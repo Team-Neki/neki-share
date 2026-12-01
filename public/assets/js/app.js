@@ -1,4 +1,4 @@
-import { isMobileUA, isIOS, isInAppIOS, formatExpiry, classifyStatus, isValidToken, envQuery, photoFileName } from "./core.js";
+import { isMobileUA, isIOS, isInAppIOS, formatExpiry, classifyStatus, isValidToken, envQuery, photoFileName, appLink } from "./core.js";
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => document.querySelectorAll(sel);
@@ -120,10 +120,12 @@ function bindActions() {
         showLayer("sheet", false);
         break;
       case "open-app":
-      case "app-save":
-        // TODO: 딥링크 연결 (앱에서 보기 / 앱에 보관하기)
-        toast("준비 중인 기능이에요");
+      case "app-save": {
+        // 앱 전환은 OS 에 맡긴다. 앱이 안 열리면 앱 링크 호스트의 neki.html 이 스토어 등으로 보낸다
+        const url = appLink(token, location.search);
+        if (url) location.href = url;
         break;
+      }
       case "save":
         savePhoto();
         break;
